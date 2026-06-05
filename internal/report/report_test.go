@@ -59,3 +59,26 @@ func TestTableMinScoreFilters(t *testing.T) {
 		t.Fatal("min-score should have filtered the finding out")
 	}
 }
+
+func TestWriteIntelPrintsWhenPresent(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteIntel(&buf, []model.Finding{{SecretType: "Github", Capabilities: "user:bob; scopes: repo"}}); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"Key intelligence", "Github", "user:bob"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
+	}
+}
+
+func TestWriteIntelEmptyWhenNoCapabilities(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteIntel(&buf, []model.Finding{{SecretType: "AWS"}}); err != nil {
+		t.Fatal(err)
+	}
+	if buf.String() != "" {
+		t.Fatalf("expected no output, got %q", buf.String())
+	}
+}
