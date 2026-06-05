@@ -44,6 +44,9 @@ func Correlate(_ context.Context, cands []model.Candidate, w Weights) []model.Fi
 			authors[c.Raw] = map[string]bool{}
 		}
 		f.Verified = f.Verified || c.Verified
+		if f.Capabilities == "" && c.Capabilities != "" {
+			f.Capabilities = c.Capabilities
+		}
 		f.Occurrences = append(f.Occurrences, c.Occurrence)
 		if c.Occurrence.AuthorEmail != "" {
 			authors[c.Raw][strings.ToLower(c.Occurrence.AuthorEmail)] = true
