@@ -84,14 +84,15 @@ func run(ctx context.Context, cfg runConfig) error {
 	client := githubclient.New(githubclient.Config{Tokens: cfg.tokens})
 	fsScanner := detect.ExecScanner{}
 
-	scanners, err := buildScanners(cfg, client, fsScanner)
-	if err != nil {
-		return err
-	}
+	scanners := buildScanners(cfg, client, fsScanner)
 
 	var gistScanner *scan.GistScanner
 	if !cfg.noGists {
 		gistScanner = &scan.GistScanner{Git: scan.ExecGitScanner{}, Token: firstToken(cfg.tokens)}
+	}
+
+	if len(scanners) == 0 && gistScanner == nil {
+		return fmt.Errorf("nothing to scan: --no-history, --no-deleted, and --no-gists are all set")
 	}
 
 	spec, err := specWithFile(cfg)
@@ -123,8 +124,10 @@ func run(ctx context.Context, cfg runConfig) error {
 	return report.WriteTable(os.Stdout, findings, cfg.minScore)
 }
 
-// buildScanners assembles the enabled scanners from the config.
-func buildScanners(cfg runConfig, client *githubclient.Client, fsScanner detect.ExecScanner) ([]scanner, error) {
+// buildScanners assembles the enabled repo scanners from the config. It may return
+// an empty slice (e.g. both --no-history and --no-deleted); the caller decides
+// whether any source at all is enabled, since gists are a separate source.
+func buildScanners(cfg runConfig, client *githubclient.Client, fsScanner detect.ExecScanner) []scanner {
 	var scanners []scanner
 	if !cfg.noDeleted {
 		backends := []discover.Discoverer{
@@ -145,10 +148,7 @@ func buildScanners(cfg runConfig, client *githubclient.Client, fsScanner detect.
 	if !cfg.noHistory {
 		scanners = append(scanners, &scan.HistoryScanner{Git: scan.ExecGitScanner{}, Token: firstToken(cfg.tokens)})
 	}
-	if len(scanners) == 0 {
-		return nil, fmt.Errorf("nothing to scan: --no-history and --no-deleted are both set")
-	}
-	return scanners, nil
+	return scanners
 }
 
 // specWithFile augments the spec with repos loaded from --repos-file.
