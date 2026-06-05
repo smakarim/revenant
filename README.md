@@ -26,8 +26,11 @@ single zero-config command.
 ## Features
 
 - **Scans everything in one pass** — each repo's **reachable history** *and* its
-  **deleted/force-pushed commits**, merged into one deduped report with a `SOURCE` tag per
-  finding. `--no-history` / `--no-deleted` narrow it; `--verified-only` shows only live secrets.
+  **deleted/force-pushed commits**, plus **gists**, merged into one deduped report with a
+  `SOURCE` tag per finding (`history` / `deleted` / `gist`). `--no-history` / `--no-deleted` /
+  `--no-gists` narrow it; `--verified-only` shows only live secrets.
+- **Footprint discovery** — a user's gists are scanned by default; `--members` also enumerates
+  an org's members and scans their personal repos and gists.
 - **Keyless by default** — `revenant --org acme` runs with no signup, no API keys, no
   subscription (waybackurls/gau ergonomics). A GitHub PAT is optional and only adds speed.
 - **Tiered discovery** — the repo **activity log** (`force_push`/`branch_deletion`
@@ -91,6 +94,8 @@ SCORE  TYPE    STATUS      AUTHORS  FIRST_COMMIT
 | `--no-history` | Skip scanning each repo's reachable history |
 | `--no-deleted` | Skip mining deleted/force-pushed commits |
 | `--verified-only` | Report only secrets confirmed live |
+| `--members` | Also enumerate org members and scan their personal repos + gists |
+| `--no-gists` | Skip scanning gists (on by default) |
 | `-o, --output` | Write JSON findings to a file |
 
 > **Tokens:** the activity-log tier (the precise, immediate one) needs a token with repo
