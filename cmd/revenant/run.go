@@ -27,6 +27,8 @@ type runConfig struct {
 	noHistory    bool
 	noDeleted    bool
 	verifiedOnly bool
+	members      bool
+	noGists      bool
 }
 
 // scanner is the local alias for the per-repo secret source.
