@@ -42,10 +42,13 @@ type thGitResult struct {
 	} `json:"SourceMetadata"`
 }
 
-// cloneURL builds the HTTPS clone URL, embedding the token when present.
+// cloneURL builds the HTTPS clone URL, embedding the token when present. GitHub
+// PAT auth over HTTPS needs a username, so the token goes in the password position
+// behind the conventional "x-access-token" user — a bare "<token>@host" makes git
+// treat the token as a username with no password and the clone fails.
 func cloneURL(repo model.RepoRef, token string) string {
 	if token != "" {
-		return "https://" + token + "@github.com/" + repo.Owner + "/" + repo.Name + ".git"
+		return "https://x-access-token:" + token + "@github.com/" + repo.Owner + "/" + repo.Name + ".git"
 	}
 	return "https://github.com/" + repo.Owner + "/" + repo.Name + ".git"
 }
