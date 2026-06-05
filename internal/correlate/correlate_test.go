@@ -38,3 +38,23 @@ func TestCorrelateGroupsAndScores(t *testing.T) {
 		t.Fatalf("expected descending score order: %v vs %v", got[0].Score, got[1].Score)
 	}
 }
+
+func TestCorrelateMergesAcrossSources(t *testing.T) {
+	repo := model.RepoRef{Owner: "acme", Name: "web"}
+	cands := []model.Candidate{
+		{SecretType: "AWS", Raw: "AKIA1", Verified: false, Repo: repo, SHA: "h",
+			Occurrence: model.Occurrence{Repo: repo, SHA: "h", Source: "history"}},
+		{SecretType: "AWS", Raw: "AKIA1", Verified: true, Repo: repo, SHA: "d",
+			Occurrence: model.Occurrence{Repo: repo, SHA: "d", Source: "deleted"}},
+	}
+	got := Correlate(context.Background(), cands, DefaultWeights())
+	if len(got) != 1 {
+		t.Fatalf("want 1 merged finding, got %d", len(got))
+	}
+	if len(got[0].Occurrences) != 2 {
+		t.Fatalf("want 2 occurrences, got %d", len(got[0].Occurrences))
+	}
+	if !got[0].Verified {
+		t.Fatal("verified should be OR across sources")
+	}
+}
