@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -80,13 +79,3 @@ func splitTokens(s string) []string {
 	return out
 }
 
-// --- TEMPORARY stub, replaced in Task 17 ---
-type runConfig struct {
-	spec      target.Spec
-	tokens    []string
-	output    string
-	minScore  float64
-	reposFile string
-}
-
-func run(ctx context.Context, cfg runConfig) error { return nil }
