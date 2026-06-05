@@ -60,6 +60,13 @@ func (h *HistoryScanner) Scan(ctx context.Context, repo model.RepoRef) ([]model.
 	if err != nil {
 		return nil, err
 	}
+	return candidatesFromGitLines(lines, repo, "history"), nil
+}
+
+// candidatesFromGitLines maps raw `trufflehog git` JSON lines into candidates,
+// attaching the given repo and source to each occurrence. Shared by HistoryScanner
+// and GistScanner.
+func candidatesFromGitLines(lines [][]byte, repo model.RepoRef, source string) []model.Candidate {
 	var out []model.Candidate
 	for _, line := range lines {
 		var r thGitResult
@@ -77,7 +84,7 @@ func (h *HistoryScanner) Scan(ctx context.Context, repo model.RepoRef) ([]model.
 			AuthorName:  name,
 			AuthorEmail: email,
 			CommittedAt: parseGitTime(g.Timestamp),
-			Source:      "history",
+			Source:      source,
 		}
 		out = append(out, model.Candidate{
 			SecretType: r.DetectorName,
@@ -88,7 +95,7 @@ func (h *HistoryScanner) Scan(ctx context.Context, repo model.RepoRef) ([]model.
 			Occurrence: occ,
 		})
 	}
-	return out, nil
+	return out
 }
 
 // parseAuthor splits "Name <email>" into parts; a bare string is treated as email.

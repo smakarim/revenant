@@ -24,6 +24,12 @@ func ParseRepoRef(s string) (RepoRef, error) {
 	return RepoRef{Owner: parts[0], Name: parts[1]}, nil
 }
 
+// GistRef identifies a GitHub gist (owner for correlation, id for the clone URL).
+type GistRef struct {
+	Owner string
+	ID    string
+}
+
 // HiddenCommit is a deleted/dangling commit surfaced by a Discoverer.
 type HiddenCommit struct {
 	Repo         RepoRef
@@ -50,7 +56,7 @@ type Occurrence struct {
 	AuthorEmail  string
 	CommittedAt  time.Time
 	WasForcePush bool
-	Source       string // "history" | "deleted"
+	Source       string // "history" | "deleted" | "gist"
 }
 
 // Finding is a deduped secret with all its occurrences and a blast-radius score.

@@ -28,3 +28,10 @@ func TestOccurrenceHasSource(t *testing.T) {
 		t.Fatalf("Source = %q", o.Source)
 	}
 }
+
+func TestGistRef(t *testing.T) {
+	g := GistRef{Owner: "bob", ID: "abc123"}
+	if g.Owner != "bob" || g.ID != "abc123" {
+		t.Fatalf("got %+v", g)
+	}
+}
