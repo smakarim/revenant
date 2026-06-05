@@ -7,6 +7,7 @@ import (
 	"github.com/smakarim/revenant/internal/detect"
 	"github.com/smakarim/revenant/internal/githubclient"
 	"github.com/smakarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/target"
 )
 
 type fakeScanner struct{ cands []model.Candidate }
@@ -22,7 +23,7 @@ func TestRunPipelineMergesScanners(t *testing.T) {
 	s2 := fakeScanner{cands: []model.Candidate{{SecretType: "AWS", Raw: "AKIA1", Verified: true,
 		Occurrence: model.Occurrence{Repo: repo, SHA: "d", Source: "deleted"}}}}
 
-	findings, err := runPipeline(context.Background(), []model.RepoRef{repo}, []scanner{s1, s2}, nil, nil)
+	findings, err := runPipeline(context.Background(), []model.RepoRef{repo}, []scanner{s1, s2}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,5 +54,31 @@ func TestFilterVerified(t *testing.T) {
 	out := filterVerified(in)
 	if len(out) != 1 || out[0].SecretType != "AWS" {
 		t.Fatalf("got %+v", out)
+	}
+}
+
+func TestDorkTerm(t *testing.T) {
+	if got := dorkTerm(target.Spec{Org: "acme"}); got != "acme" {
+		t.Fatalf("org term = %q", got)
+	}
+	if got := dorkTerm(target.Spec{User: "bob"}); got != "bob" {
+		t.Fatalf("user term = %q", got)
+	}
+}
+
+func TestDorkEnabledRequiresToken(t *testing.T) {
+	if _, err := dorkEnabled(runConfig{dork: true, spec: target.Spec{Org: "acme"}}); err == nil {
+		t.Fatal("expected error: dork without token")
+	}
+	if _, err := dorkEnabled(runConfig{dork: true, tokens: []string{"t"}}); err == nil {
+		t.Fatal("expected error: dork without a term (--repos target)")
+	}
+	on, err := dorkEnabled(runConfig{dork: true, tokens: []string{"t"}, spec: target.Spec{Org: "acme"}})
+	if err != nil || !on {
+		t.Fatalf("with token+term: on=%v err=%v", on, err)
+	}
+	off, err := dorkEnabled(runConfig{dork: false})
+	if err != nil || off {
+		t.Fatalf("disabled: off=%v err=%v", off, err)
 	}
 }
