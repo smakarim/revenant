@@ -66,8 +66,8 @@ func main() {
 				dork:         dork,
 				domain:       domain,
 				dorkFile:     dorkFile,
-				dorkMax:  dorkMax,
-				analyze:  analyze,
+				dorkMax:      dorkMax,
+				analyze:      analyze,
 			})
 		},
 	}

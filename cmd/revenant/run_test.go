@@ -23,7 +23,7 @@ func TestRunPipelineMergesScanners(t *testing.T) {
 	s2 := fakeScanner{cands: []model.Candidate{{SecretType: "AWS", Raw: "AKIA1", Verified: true,
 		Occurrence: model.Occurrence{Repo: repo, SHA: "d", Source: "deleted"}}}}
 
-	findings, err := runPipeline(context.Background(), []model.RepoRef{repo}, []scanner{s1, s2}, nil, nil, nil)
+	findings, err := runPipeline(context.Background(), []model.RepoRef{repo}, []scanner{s1, s2}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,6 +32,25 @@ func TestRunPipelineMergesScanners(t *testing.T) {
 	}
 	if len(findings[0].Occurrences) != 2 {
 		t.Fatalf("want 2 occurrences, got %d", len(findings[0].Occurrences))
+	}
+}
+
+func TestRunPipelineAppliesEnrich(t *testing.T) {
+	repo := model.RepoRef{Owner: "a", Name: "b"}
+	s := fakeScanner{cands: []model.Candidate{{SecretType: "Github", Raw: "t", Verified: true,
+		Occurrence: model.Occurrence{Repo: repo, SHA: "s"}}}}
+	enrich := func(_ context.Context, c []model.Candidate) []model.Candidate {
+		for i := range c {
+			c[i].Capabilities = "tagged"
+		}
+		return c
+	}
+	findings, err := runPipeline(context.Background(), []model.RepoRef{repo}, []scanner{s}, nil, nil, nil, enrich)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 || findings[0].Capabilities != "tagged" {
+		t.Fatalf("enrich not applied: %+v", findings)
 	}
 }
 
