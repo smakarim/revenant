@@ -8,6 +8,7 @@ import (
 	"github.com/smakarim/revenant/internal/correlate"
 	"github.com/smakarim/revenant/internal/detect"
 	"github.com/smakarim/revenant/internal/discover"
+	"github.com/smakarim/revenant/internal/enumerate"
 	"github.com/smakarim/revenant/internal/fetch"
 	"github.com/smakarim/revenant/internal/githubclient"
 	"github.com/smakarim/revenant/internal/model"
@@ -27,17 +28,29 @@ type runConfig struct {
 	noHistory    bool
 	noDeleted    bool
 	verifiedOnly bool
+	members      bool
+	noGists      bool
 }
 
 // scanner is the local alias for the per-repo secret source.
 type scanner = scan.RepoScanner
 
-// runPipeline runs every scanner against every repo and correlates the candidates.
-func runPipeline(ctx context.Context, repos []model.RepoRef, scanners []scanner) ([]model.Finding, error) {
+// runPipeline runs repo scanners over every repo and the gist scanner over every
+// gist, then correlates all candidates.
+func runPipeline(ctx context.Context, repos []model.RepoRef, scanners []scanner, gists []model.GistRef, gistScanner *scan.GistScanner) ([]model.Finding, error) {
 	var all []model.Candidate
 	for _, repo := range repos {
 		for _, sc := range scanners {
 			cands, err := sc.Scan(ctx, repo)
+			if err != nil {
+				continue
+			}
+			all = append(all, cands...)
+		}
+	}
+	if gistScanner != nil {
+		for _, gist := range gists {
+			cands, err := gistScanner.ScanGist(ctx, gist)
 			if err != nil {
 				continue
 			}
@@ -58,26 +71,40 @@ func filterVerified(fs []model.Finding) []model.Finding {
 	return out
 }
 
+// firstToken returns the first token or "" (used for clone auth).
+func firstToken(tokens []string) string {
+	if len(tokens) > 0 {
+		return tokens[0]
+	}
+	return ""
+}
+
 // run wires production dependencies and executes the pipeline.
 func run(ctx context.Context, cfg runConfig) error {
 	client := githubclient.New(githubclient.Config{Tokens: cfg.tokens})
 	fsScanner := detect.ExecScanner{}
 
-	scanners, err := buildScanners(cfg, client, fsScanner)
-	if err != nil {
-		return err
+	scanners := buildScanners(cfg, client, fsScanner)
+
+	var gistScanner *scan.GistScanner
+	if !cfg.noGists {
+		gistScanner = &scan.GistScanner{Git: scan.ExecGitScanner{}, Token: firstToken(cfg.tokens)}
+	}
+
+	if len(scanners) == 0 && gistScanner == nil {
+		return fmt.Errorf("nothing to scan: --no-history, --no-deleted, and --no-gists are all set")
 	}
 
 	spec, err := specWithFile(cfg)
 	if err != nil {
 		return err
 	}
-	repos, err := target.Resolve(ctx, client, spec)
+	repos, gists, err := enumerate.Enumerate(ctx, client, spec, enumerate.Options{Members: cfg.members, Gists: !cfg.noGists})
 	if err != nil {
 		return err
 	}
 
-	findings, err := runPipeline(ctx, repos, scanners)
+	findings, err := runPipeline(ctx, repos, scanners, gists, gistScanner)
 	if err != nil {
 		return err
 	}
@@ -97,8 +124,10 @@ func run(ctx context.Context, cfg runConfig) error {
 	return report.WriteTable(os.Stdout, findings, cfg.minScore)
 }
 
-// buildScanners assembles the enabled scanners from the config.
-func buildScanners(cfg runConfig, client *githubclient.Client, fsScanner detect.ExecScanner) ([]scanner, error) {
+// buildScanners assembles the enabled repo scanners from the config. It may return
+// an empty slice (e.g. both --no-history and --no-deleted); the caller decides
+// whether any source at all is enabled, since gists are a separate source.
+func buildScanners(cfg runConfig, client *githubclient.Client, fsScanner detect.ExecScanner) []scanner {
 	var scanners []scanner
 	if !cfg.noDeleted {
 		backends := []discover.Discoverer{
@@ -117,16 +146,9 @@ func buildScanners(cfg runConfig, client *githubclient.Client, fsScanner detect.
 		})
 	}
 	if !cfg.noHistory {
-		tok := ""
-		if len(cfg.tokens) > 0 {
-			tok = cfg.tokens[0]
-		}
-		scanners = append(scanners, &scan.HistoryScanner{Git: scan.ExecGitScanner{}, Token: tok})
+		scanners = append(scanners, &scan.HistoryScanner{Git: scan.ExecGitScanner{}, Token: firstToken(cfg.tokens)})
 	}
-	if len(scanners) == 0 {
-		return nil, fmt.Errorf("nothing to scan: --no-history and --no-deleted are both set")
-	}
-	return scanners, nil
+	return scanners
 }
 
 // specWithFile augments the spec with repos loaded from --repos-file.

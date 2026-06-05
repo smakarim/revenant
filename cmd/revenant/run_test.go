@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/smakarim/revenant/internal/detect"
+	"github.com/smakarim/revenant/internal/githubclient"
 	"github.com/smakarim/revenant/internal/model"
 )
 
@@ -20,7 +22,7 @@ func TestRunPipelineMergesScanners(t *testing.T) {
 	s2 := fakeScanner{cands: []model.Candidate{{SecretType: "AWS", Raw: "AKIA1", Verified: true,
 		Occurrence: model.Occurrence{Repo: repo, SHA: "d", Source: "deleted"}}}}
 
-	findings, err := runPipeline(context.Background(), []model.RepoRef{repo}, []scanner{s1, s2})
+	findings, err := runPipeline(context.Background(), []model.RepoRef{repo}, []scanner{s1, s2}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,6 +31,20 @@ func TestRunPipelineMergesScanners(t *testing.T) {
 	}
 	if len(findings[0].Occurrences) != 2 {
 		t.Fatalf("want 2 occurrences, got %d", len(findings[0].Occurrences))
+	}
+}
+
+func TestBuildScannersSelection(t *testing.T) {
+	client := githubclient.New(githubclient.Config{})
+	fs := detect.ExecScanner{}
+	if n := len(buildScanners(runConfig{}, client, fs)); n != 2 {
+		t.Fatalf("default = %d scanners, want 2 (deleted+history)", n)
+	}
+	if n := len(buildScanners(runConfig{noHistory: true}, client, fs)); n != 1 {
+		t.Fatalf("no-history = %d, want 1", n)
+	}
+	if n := len(buildScanners(runConfig{noHistory: true, noDeleted: true}, client, fs)); n != 0 {
+		t.Fatalf("both-off = %d, want 0 (gists handled separately)", n)
 	}
 }
 

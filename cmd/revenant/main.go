@@ -37,6 +37,7 @@ func main() {
 		minScore                             float64
 		bruteforce                           bool
 		noHistory, noDeleted, verifiedOnly   bool
+		members, noGists                     bool
 	)
 	root := &cobra.Command{
 		Use:   "revenant",
@@ -56,6 +57,8 @@ func main() {
 				noHistory:    noHistory,
 				noDeleted:    noDeleted,
 				verifiedOnly: verifiedOnly,
+				members:      members,
+				noGists:      noGists,
 			})
 		},
 	}
@@ -70,6 +73,8 @@ func main() {
 	root.Flags().BoolVar(&noHistory, "no-history", false, "skip scanning each repo's reachable history")
 	root.Flags().BoolVar(&noDeleted, "no-deleted", false, "skip mining deleted/force-pushed commits")
 	root.Flags().BoolVar(&verifiedOnly, "verified-only", false, "report only secrets confirmed live")
+	root.Flags().BoolVar(&members, "members", false, "also enumerate org members and scan their personal repos + gists")
+	root.Flags().BoolVar(&noGists, "no-gists", false, "skip scanning gists (on by default)")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
