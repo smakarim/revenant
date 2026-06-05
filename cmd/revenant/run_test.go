@@ -7,27 +7,35 @@ import (
 	"github.com/smakarim/revenant/internal/model"
 )
 
-func TestPipelineEndToEndWithFakes(t *testing.T) {
+type fakeScanner struct{ cands []model.Candidate }
+
+func (f fakeScanner) Scan(_ context.Context, _ model.RepoRef) ([]model.Candidate, error) {
+	return f.cands, nil
+}
+
+func TestRunPipelineMergesScanners(t *testing.T) {
 	repo := model.RepoRef{Owner: "acme", Name: "web"}
-	deps := pipelineDeps{
-		resolve: func(_ context.Context) ([]model.RepoRef, error) {
-			return []model.RepoRef{repo}, nil
-		},
-		discover: func(_ context.Context, r model.RepoRef) ([]model.HiddenCommit, error) {
-			return []model.HiddenCommit{{Repo: r, SHA: "deadbeef"}}, nil
-		},
-		detect: func(_ context.Context, r model.RepoRef, c model.HiddenCommit) ([]model.Candidate, error) {
-			return []model.Candidate{{
-				SecretType: "AWS", Raw: "AKIA1", Verified: true, Repo: r, SHA: c.SHA,
-				Occurrence: model.Occurrence{Repo: r, SHA: c.SHA, AuthorEmail: "jane@acme.io"},
-			}}, nil
-		},
-	}
-	findings, err := runPipeline(context.Background(), deps)
+	s1 := fakeScanner{cands: []model.Candidate{{SecretType: "AWS", Raw: "AKIA1", Verified: false,
+		Occurrence: model.Occurrence{Repo: repo, SHA: "h", Source: "history"}}}}
+	s2 := fakeScanner{cands: []model.Candidate{{SecretType: "AWS", Raw: "AKIA1", Verified: true,
+		Occurrence: model.Occurrence{Repo: repo, SHA: "d", Source: "deleted"}}}}
+
+	findings, err := runPipeline(context.Background(), []model.RepoRef{repo}, []scanner{s1, s2})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(findings) != 1 || findings[0].SecretType != "AWS" || !findings[0].Verified {
-		t.Fatalf("unexpected findings: %+v", findings)
+		t.Fatalf("merge failed: %+v", findings)
+	}
+	if len(findings[0].Occurrences) != 2 {
+		t.Fatalf("want 2 occurrences, got %d", len(findings[0].Occurrences))
+	}
+}
+
+func TestFilterVerified(t *testing.T) {
+	in := []model.Finding{{SecretType: "AWS", Verified: true}, {SecretType: "Slack", Verified: false}}
+	out := filterVerified(in)
+	if len(out) != 1 || out[0].SecretType != "AWS" {
+		t.Fatalf("got %+v", out)
 	}
 }
