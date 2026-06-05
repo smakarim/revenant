@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/abdulkarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/model"
 )
 
 // LineSource returns the raw text of relevant GH Archive hour files for a repo.

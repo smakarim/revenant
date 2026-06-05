@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/abdulkarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/model"
 )
 
 func sample() []model.Finding {

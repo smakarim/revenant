@@ -6,14 +6,14 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/abdulkarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/model"
 )
 
 // Weights tune the blast-radius score. Community-tunable via config later.
 type Weights struct {
-	Verified      float64 // added when the secret is confirmed live (dominant)
-	PerAuthor     float64 // added per distinct author (spread)
-	PerOccurrence float64 // added per occurrence
+	Verified      float64            // added when the secret is confirmed live (dominant)
+	PerAuthor     float64            // added per distinct author (spread)
+	PerOccurrence float64            // added per occurrence
 	TypeSeverity  map[string]float64 // per-detector severity bump
 }
 

@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/abdulkarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/model"
 )
 
 // Scanner runs TruffleHog over a directory and returns its raw JSON output lines.

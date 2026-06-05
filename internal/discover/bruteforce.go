@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/abdulkarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/model"
 )
 
 // ProbeFunc reports whether a commit with the given hex prefix exists in repo.

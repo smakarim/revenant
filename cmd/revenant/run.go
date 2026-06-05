@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/abdulkarim/revenant/internal/correlate"
-	"github.com/abdulkarim/revenant/internal/detect"
-	"github.com/abdulkarim/revenant/internal/discover"
-	"github.com/abdulkarim/revenant/internal/fetch"
-	"github.com/abdulkarim/revenant/internal/githubclient"
-	"github.com/abdulkarim/revenant/internal/model"
-	"github.com/abdulkarim/revenant/internal/report"
-	"github.com/abdulkarim/revenant/internal/target"
-	"github.com/abdulkarim/revenant/internal/validate"
+	"github.com/smakarim/revenant/internal/correlate"
+	"github.com/smakarim/revenant/internal/detect"
+	"github.com/smakarim/revenant/internal/discover"
+	"github.com/smakarim/revenant/internal/fetch"
+	"github.com/smakarim/revenant/internal/githubclient"
+	"github.com/smakarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/report"
+	"github.com/smakarim/revenant/internal/target"
+	"github.com/smakarim/revenant/internal/validate"
 )
 
 type runConfig struct {

@@ -1,4 +1,4 @@
-module github.com/abdulkarim/revenant
+module github.com/smakarim/revenant
 
 go 1.26.4
 

@@ -4,7 +4,7 @@ package discover
 import (
 	"context"
 
-	"github.com/abdulkarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/model"
 )
 
 // Discoverer is one discovery backend (clickhouse, archive-files, bruteforce).
