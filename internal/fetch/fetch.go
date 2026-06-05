@@ -4,6 +4,7 @@ package fetch
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -77,4 +78,31 @@ func (f *Fetcher) Fetch(ctx context.Context, repo model.RepoRef, sha string) (Re
 		occ.CommittedAt = t
 	}
 	return Result{Patch: []byte(b.String()), Occurrence: occ}, nil
+}
+
+type fileContentJSON struct {
+	Content  string `json:"content"`
+	Encoding string `json:"encoding"`
+}
+
+// FetchFile retrieves a single file's content via the contents API, base64-decoding
+// when needed. Used to scan dork hits.
+func (f *Fetcher) FetchFile(ctx context.Context, repo model.RepoRef, path string) ([]byte, error) {
+	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/contents/%s", repo.Owner, repo.Name, path)
+	body, err := f.g.Get(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	var c fileContentJSON
+	if err := json.Unmarshal(body, &c); err != nil {
+		return nil, fmt.Errorf("fetch file %s: %w", path, err)
+	}
+	if c.Encoding == "base64" {
+		dec, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(c.Content, "\n", ""))
+		if err != nil {
+			return nil, fmt.Errorf("fetch file %s: decode: %w", path, err)
+		}
+		return dec, nil
+	}
+	return []byte(c.Content), nil
 }
