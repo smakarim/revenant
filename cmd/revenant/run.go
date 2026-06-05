@@ -8,6 +8,7 @@ import (
 	"github.com/smakarim/revenant/internal/correlate"
 	"github.com/smakarim/revenant/internal/detect"
 	"github.com/smakarim/revenant/internal/discover"
+	"github.com/smakarim/revenant/internal/enumerate"
 	"github.com/smakarim/revenant/internal/fetch"
 	"github.com/smakarim/revenant/internal/githubclient"
 	"github.com/smakarim/revenant/internal/model"
@@ -34,12 +35,22 @@ type runConfig struct {
 // scanner is the local alias for the per-repo secret source.
 type scanner = scan.RepoScanner
 
-// runPipeline runs every scanner against every repo and correlates the candidates.
-func runPipeline(ctx context.Context, repos []model.RepoRef, scanners []scanner) ([]model.Finding, error) {
+// runPipeline runs repo scanners over every repo and the gist scanner over every
+// gist, then correlates all candidates.
+func runPipeline(ctx context.Context, repos []model.RepoRef, scanners []scanner, gists []model.GistRef, gistScanner *scan.GistScanner) ([]model.Finding, error) {
 	var all []model.Candidate
 	for _, repo := range repos {
 		for _, sc := range scanners {
 			cands, err := sc.Scan(ctx, repo)
+			if err != nil {
+				continue
+			}
+			all = append(all, cands...)
+		}
+	}
+	if gistScanner != nil {
+		for _, gist := range gists {
+			cands, err := gistScanner.ScanGist(ctx, gist)
 			if err != nil {
 				continue
 			}
@@ -60,6 +71,14 @@ func filterVerified(fs []model.Finding) []model.Finding {
 	return out
 }
 
+// firstToken returns the first token or "" (used for clone auth).
+func firstToken(tokens []string) string {
+	if len(tokens) > 0 {
+		return tokens[0]
+	}
+	return ""
+}
+
 // run wires production dependencies and executes the pipeline.
 func run(ctx context.Context, cfg runConfig) error {
 	client := githubclient.New(githubclient.Config{Tokens: cfg.tokens})
@@ -70,16 +89,21 @@ func run(ctx context.Context, cfg runConfig) error {
 		return err
 	}
 
+	var gistScanner *scan.GistScanner
+	if !cfg.noGists {
+		gistScanner = &scan.GistScanner{Git: scan.ExecGitScanner{}, Token: firstToken(cfg.tokens)}
+	}
+
 	spec, err := specWithFile(cfg)
 	if err != nil {
 		return err
 	}
-	repos, err := target.Resolve(ctx, client, spec)
+	repos, gists, err := enumerate.Enumerate(ctx, client, spec, enumerate.Options{Members: cfg.members, Gists: !cfg.noGists})
 	if err != nil {
 		return err
 	}
 
-	findings, err := runPipeline(ctx, repos, scanners)
+	findings, err := runPipeline(ctx, repos, scanners, gists, gistScanner)
 	if err != nil {
 		return err
 	}
@@ -119,11 +143,7 @@ func buildScanners(cfg runConfig, client *githubclient.Client, fsScanner detect.
 		})
 	}
 	if !cfg.noHistory {
-		tok := ""
-		if len(cfg.tokens) > 0 {
-			tok = cfg.tokens[0]
-		}
-		scanners = append(scanners, &scan.HistoryScanner{Git: scan.ExecGitScanner{}, Token: tok})
+		scanners = append(scanners, &scan.HistoryScanner{Git: scan.ExecGitScanner{}, Token: firstToken(cfg.tokens)})
 	}
 	if len(scanners) == 0 {
 		return nil, fmt.Errorf("nothing to scan: --no-history and --no-deleted are both set")
