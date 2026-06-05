@@ -1,0 +1,40 @@
+package correlate
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/abdulkarim/revenant/internal/model"
+)
+
+func TestCorrelateGroupsAndScores(t *testing.T) {
+	repo := model.RepoRef{Owner: "acme", Name: "web"}
+	t1 := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	t2 := time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC)
+	cands := []model.Candidate{
+		{SecretType: "AWS", Raw: "AKIA1", Verified: true, Repo: repo, SHA: "a",
+			Occurrence: model.Occurrence{Repo: repo, SHA: "a", AuthorEmail: "jane@acme.io", CommittedAt: t1}},
+		{SecretType: "AWS", Raw: "AKIA1", Verified: true, Repo: repo, SHA: "b",
+			Occurrence: model.Occurrence{Repo: repo, SHA: "b", AuthorEmail: "bob@acme.io", CommittedAt: t2}},
+		{SecretType: "Stripe", Raw: "sk_2", Verified: false, Repo: repo, SHA: "c",
+			Occurrence: model.Occurrence{Repo: repo, SHA: "c", AuthorEmail: "jane@acme.io", CommittedAt: t1}},
+	}
+	got := Correlate(context.Background(), cands, DefaultWeights())
+	if len(got) != 2 {
+		t.Fatalf("want 2 findings, got %d", len(got))
+	}
+	if got[0].SecretType != "AWS" {
+		t.Fatalf("expected AWS ranked first, got %q", got[0].SecretType)
+	}
+	aws := got[0]
+	if len(aws.Occurrences) != 2 || aws.DistinctAuthors != 2 {
+		t.Fatalf("aws aggregation wrong: %+v", aws)
+	}
+	if !aws.FirstSeen.Equal(t1) || !aws.LastSeen.Equal(t2) {
+		t.Fatalf("first/last seen wrong: %v..%v", aws.FirstSeen, aws.LastSeen)
+	}
+	if !(got[0].Score > got[1].Score) {
+		t.Fatalf("expected descending score order: %v vs %v", got[0].Score, got[1].Score)
+	}
+}
