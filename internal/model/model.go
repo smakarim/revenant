@@ -35,6 +35,7 @@ type HiddenCommit struct {
 // Candidate is a secret detected in a fetched commit, prior to verification.
 type Candidate struct {
 	SecretType string
+	Verified   bool
 	Raw        string // the raw secret value (used as the content-addressed dedup key)
 	Repo       RepoRef
 	SHA        string
