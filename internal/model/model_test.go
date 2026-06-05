@@ -35,3 +35,11 @@ func TestGistRef(t *testing.T) {
 		t.Fatalf("got %+v", g)
 	}
 }
+
+func TestCapabilitiesFields(t *testing.T) {
+	c := Candidate{Capabilities: "x"}
+	f := Finding{Capabilities: "y"}
+	if c.Capabilities != "x" || f.Capabilities != "y" {
+		t.Fatalf("missing fields: %q %q", c.Capabilities, f.Capabilities)
+	}
+}
