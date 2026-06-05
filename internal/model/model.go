@@ -40,12 +40,13 @@ type HiddenCommit struct {
 
 // Candidate is a secret detected in a fetched commit, prior to verification.
 type Candidate struct {
-	SecretType string
-	Verified   bool
-	Raw        string // the raw secret value (used as the content-addressed dedup key)
-	Repo       RepoRef
-	SHA        string
-	Occurrence Occurrence
+	SecretType   string
+	Verified     bool
+	Capabilities string // safe summary of what a verified key can do; never the raw secret
+	Raw          string // the raw secret value (used as the content-addressed dedup key)
+	Repo         RepoRef
+	SHA          string
+	Occurrence   Occurrence
 }
 
 // Occurrence records where a secret was seen.
@@ -63,6 +64,7 @@ type Occurrence struct {
 type Finding struct {
 	SecretType      string
 	Verified        bool
+	Capabilities    string
 	Score           float64
 	Occurrences     []Occurrence
 	FirstSeen       time.Time
