@@ -19,7 +19,7 @@ func sample() []model.Finding {
 		DistinctAuthors: 2,
 		FirstSeen:       time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
 		LastSeen:        time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC),
-		Occurrences:     []model.Occurrence{{Repo: repo, SHA: "deadbeef", AuthorEmail: "jane@acme.io"}},
+		Occurrences:     []model.Occurrence{{Repo: repo, SHA: "deadbeef", AuthorEmail: "jane@acme.io", Source: "deleted"}},
 	}}
 }
 
@@ -43,7 +43,7 @@ func TestTableShowsKeyFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := buf.String()
-	for _, want := range []string{"AWS", "VERIFIED", "deadbeef", "172"} {
+	for _, want := range []string{"AWS", "VERIFIED", "deleted", "deadbeef", "172", "SOURCE"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("table missing %q in:\n%s", want, out)
 		}
