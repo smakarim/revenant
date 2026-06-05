@@ -67,12 +67,15 @@ func TestDorkTerm(t *testing.T) {
 }
 
 func TestDorkEnabledRequiresToken(t *testing.T) {
-	if _, err := dorkEnabled(runConfig{dork: true}); err == nil {
+	if _, err := dorkEnabled(runConfig{dork: true, spec: target.Spec{Org: "acme"}}); err == nil {
 		t.Fatal("expected error: dork without token")
 	}
-	on, err := dorkEnabled(runConfig{dork: true, tokens: []string{"t"}})
+	if _, err := dorkEnabled(runConfig{dork: true, tokens: []string{"t"}}); err == nil {
+		t.Fatal("expected error: dork without a term (--repos target)")
+	}
+	on, err := dorkEnabled(runConfig{dork: true, tokens: []string{"t"}, spec: target.Spec{Org: "acme"}})
 	if err != nil || !on {
-		t.Fatalf("with token: on=%v err=%v", on, err)
+		t.Fatalf("with token+term: on=%v err=%v", on, err)
 	}
 	off, err := dorkEnabled(runConfig{dork: false})
 	if err != nil || off {
