@@ -1,0 +1,2 @@
+{"DetectorName":"AWS","Raw":"AKIAEXAMPLE","Verified":false,"SourceMetadata":{"Data":{"Filesystem":{"file":"/tmp/x/deadbeef.patch"}}}}
+{"DetectorName":"Stripe","Raw":"sk_live_123","Verified":true,"SourceMetadata":{"Data":{"Filesystem":{"file":"/tmp/x/deadbeef.patch"}}}}
