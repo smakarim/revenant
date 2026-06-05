@@ -33,3 +33,13 @@ speeds things up. No BigQuery, no subscriptions.
 3. **Detect** secrets with TruffleHog.
 4. **Validate** each unique secret once (is it still live?).
 5. **Correlate** + score, then report.
+
+## v1 limitations
+
+- **Serial execution.** Repos, commits, and brute-force probes are processed one at a
+  time. Large targets will be slow; concurrency is planned.
+- **Brute-force is a capped best-effort fallback.** Keyless short-SHA probing is rate-limited
+  by GitHub and capped (default 4096 probes/repo). For real coverage, rely on the ClickHouse
+  archive tier and/or pass `--tokens`.
+- **GH Archive file backend is not wired in v1.** The `archive-files` parser exists behind an
+  interface but has no production downloader yet; discovery uses ClickHouse + brute-force.

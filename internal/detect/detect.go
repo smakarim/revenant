@@ -6,7 +6,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 
 	"github.com/abdulkarim/revenant/internal/model"
 )
@@ -30,11 +32,18 @@ type thResult struct {
 	Verified     bool   `json:"Verified"`
 }
 
-// Detect scans one commit's patch and returns candidate secrets, threading the
-// supplied occurrence onto each. (patch is accepted for the production path that
-// writes it to a temp dir; the Scanner abstracts that for tests.)
+// Detect stages the commit patch into a temp directory and runs the Scanner over
+// it, returning candidate secrets with the supplied occurrence threaded on.
 func (d *Detector) Detect(ctx context.Context, repo model.RepoRef, sha string, patch []byte, occ model.Occurrence) ([]model.Candidate, error) {
-	lines, err := d.s.Scan(ctx, sha, false)
+	dir, err := os.MkdirTemp("", "revenant-detect-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	if err := os.WriteFile(filepath.Join(dir, sha+".patch"), patch, 0o600); err != nil {
+		return nil, err
+	}
+	lines, err := d.s.Scan(ctx, dir, false)
 	if err != nil {
 		return nil, err
 	}
@@ -63,8 +72,7 @@ type ExecScanner struct {
 	Binary string // defaults to "trufflehog"
 }
 
-// Scan writes nothing itself (the caller stages files into dir) and runs
-// trufflehog filesystem over dir, returning stdout split into JSON lines.
+// Scan runs trufflehog filesystem over dir, returning stdout split into JSON lines.
 func (e ExecScanner) Scan(ctx context.Context, dir string, verify bool) ([][]byte, error) {
 	bin := e.Binary
 	if bin == "" {
