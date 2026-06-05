@@ -1,0 +1,61 @@
+package report
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/abdulkarim/revenant/internal/model"
+)
+
+func sample() []model.Finding {
+	repo := model.RepoRef{Owner: "acme", Name: "web"}
+	return []model.Finding{{
+		SecretType:      "AWS",
+		Verified:        true,
+		Score:           172,
+		DistinctAuthors: 2,
+		FirstSeen:       time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+		LastSeen:        time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC),
+		Occurrences:     []model.Occurrence{{Repo: repo, SHA: "deadbeef", AuthorEmail: "jane@acme.io"}},
+	}}
+}
+
+func TestJSONRoundTrips(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteJSON(&buf, sample()); err != nil {
+		t.Fatal(err)
+	}
+	var back []model.Finding
+	if err := json.Unmarshal(buf.Bytes(), &back); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	if len(back) != 1 || back[0].SecretType != "AWS" {
+		t.Fatalf("round-trip mismatch: %+v", back)
+	}
+}
+
+func TestTableShowsKeyFields(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteTable(&buf, sample(), 0); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"AWS", "VERIFIED", "deadbeef", "172"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("table missing %q in:\n%s", want, out)
+		}
+	}
+}
+
+func TestTableMinScoreFilters(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteTable(&buf, sample(), 500); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "AWS") {
+		t.Fatal("min-score should have filtered the finding out")
+	}
+}
