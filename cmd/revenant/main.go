@@ -39,6 +39,7 @@ func main() {
 		noHistory, noDeleted, verifiedOnly   bool
 		members, noGists                     bool
 		dork                                 bool
+		analyze                              bool
 		domain, dorkFile                     string
 		dorkMax                              int
 	)
@@ -65,7 +66,8 @@ func main() {
 				dork:         dork,
 				domain:       domain,
 				dorkFile:     dorkFile,
-				dorkMax:      dorkMax,
+				dorkMax:  dorkMax,
+				analyze:  analyze,
 			})
 		},
 	}
@@ -86,6 +88,7 @@ func main() {
 	root.Flags().StringVar(&domain, "domain", "", "extra dork search term, e.g. a company domain")
 	root.Flags().StringVar(&dorkFile, "dork-file", "", "custom dork templates ({term}/{domain}); overrides built-in corpus")
 	root.Flags().IntVar(&dorkMax, "dork-max", 200, "cap on total dork hits scanned")
+	root.Flags().BoolVar(&analyze, "analyze", false, "enumerate capabilities of verified keys (GitHub tokens)")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
