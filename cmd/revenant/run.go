@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 
 	"github.com/abdulkarim/revenant/internal/correlate"
@@ -63,12 +64,16 @@ func run(ctx context.Context, cfg runConfig) error {
 
 	runner := discover.NewRunner(
 		&discover.ClickHouse{Query: discover.NewCHQuery(client, "https://play.clickhouse.com")},
-		&discover.Bruteforce{PrefixLen: 4, Probe: discover.NewProbe(client), Limit: 65536},
+		&discover.Bruteforce{PrefixLen: 4, Probe: discover.NewProbe(client), Limit: 4096}, // capped best-effort keyless fallback; serial probes
 	)
 
+	spec, err := specWithFile(cfg)
+	if err != nil {
+		return err
+	}
 	deps := pipelineDeps{
 		resolve: func(ctx context.Context) ([]model.RepoRef, error) {
-			return target.Resolve(ctx, client, specWithFile(cfg))
+			return target.Resolve(ctx, client, spec)
 		},
 		discover: runner.Run,
 		detect: func(ctx context.Context, repo model.RepoRef, hc model.HiddenCommit) ([]model.Candidate, error) {
@@ -84,7 +89,8 @@ func run(ctx context.Context, cfg runConfig) error {
 		},
 	}
 
-	findings, err := runPipeline(ctx, deps)
+	var findings []model.Finding
+	findings, err = runPipeline(ctx, deps)
 	if err != nil {
 		return err
 	}
@@ -102,16 +108,18 @@ func run(ctx context.Context, cfg runConfig) error {
 }
 
 // specWithFile augments the spec with repos loaded from --repos-file.
-func specWithFile(cfg runConfig) target.Spec {
+func specWithFile(cfg runConfig) (target.Spec, error) {
 	s := cfg.spec
 	if cfg.reposFile != "" {
-		if b, err := os.ReadFile(cfg.reposFile); err == nil {
-			for _, line := range splitTokensNL(string(b)) {
-				s.Repos = append(s.Repos, line)
-			}
+		b, err := os.ReadFile(cfg.reposFile)
+		if err != nil {
+			return target.Spec{}, fmt.Errorf("reading --repos-file: %w", err)
+		}
+		for _, line := range splitTokensNL(string(b)) {
+			s.Repos = append(s.Repos, line)
 		}
 	}
-	return s
+	return s, nil
 }
 
 func splitTokensNL(s string) []string {

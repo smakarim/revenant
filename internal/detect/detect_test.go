@@ -3,18 +3,31 @@ package detect
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/abdulkarim/revenant/internal/model"
 )
 
-type fakeScanner struct{ lines [][]byte }
+type fakeScanner struct {
+	lines      [][]byte
+	gotDir     string
+	sawFiles   int
+	sawContent string
+}
 
-func (f fakeScanner) Scan(_ context.Context, _ string, _ bool) ([][]byte, error) {
+func (f *fakeScanner) Scan(_ context.Context, dir string, _ bool) ([][]byte, error) {
+	f.gotDir = dir
+	entries, _ := os.ReadDir(dir)
+	f.sawFiles = len(entries)
+	if len(entries) > 0 {
+		b, _ := os.ReadFile(filepath.Join(dir, entries[0].Name()))
+		f.sawContent = string(b)
+	}
 	return f.lines, nil
 }
 
-func TestDetectParsesTruffleHogJSON(t *testing.T) {
+func TestDetectStagesPatchAndParses(t *testing.T) {
 	raw, err := os.ReadFile("../../testdata/trufflehog_output.jsonl")
 	if err != nil {
 		t.Fatal(err)
@@ -25,12 +38,20 @@ func TestDetectParsesTruffleHogJSON(t *testing.T) {
 			lines = append(lines, l)
 		}
 	}
-	d := New(fakeScanner{lines: lines})
+	fs := &fakeScanner{lines: lines}
+	d := New(fs)
 	repo := model.RepoRef{Owner: "acme", Name: "web"}
 	occ := model.Occurrence{Repo: repo, SHA: "deadbeef", AuthorName: "Jane"}
-	got, err := d.Detect(context.Background(), repo, "deadbeef", []byte("patch"), occ)
+	got, err := d.Detect(context.Background(), repo, "deadbeef", []byte("patch-body"), occ)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Regression: the patch must be staged into a real temp dir, NOT scanned as the SHA.
+	if fs.gotDir == "deadbeef" || fs.gotDir == "" {
+		t.Fatalf("scanner got dir %q; expected a temp dir", fs.gotDir)
+	}
+	if fs.sawFiles != 1 || fs.sawContent != "patch-body" {
+		t.Fatalf("patch not staged: files=%d content=%q", fs.sawFiles, fs.sawContent)
 	}
 	if len(got) != 2 {
 		t.Fatalf("want 2 candidates, got %d", len(got))
