@@ -58,3 +58,15 @@ func TestCorrelateMergesAcrossSources(t *testing.T) {
 		t.Fatal("verified should be OR across sources")
 	}
 }
+
+func TestCorrelateCarriesCapabilities(t *testing.T) {
+	repo := model.RepoRef{Owner: "a", Name: "b"}
+	cands := []model.Candidate{
+		{SecretType: "Github", Raw: "t", Verified: true, Capabilities: "user:bob; scopes: repo",
+			Occurrence: model.Occurrence{Repo: repo, SHA: "s"}},
+	}
+	got := Correlate(context.Background(), cands, DefaultWeights())
+	if len(got) != 1 || got[0].Capabilities != "user:bob; scopes: repo" {
+		t.Fatalf("capabilities not carried: %+v", got)
+	}
+}
