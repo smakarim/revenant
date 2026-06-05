@@ -167,13 +167,20 @@ func run(ctx context.Context, cfg runConfig) error {
 		return fmt.Errorf("nothing to scan: --no-history, --no-deleted, --no-gists set and --dork off")
 	}
 
-	spec, err := specWithFile(cfg)
-	if err != nil {
-		return err
-	}
-	repos, gists, err := enumerate.Enumerate(ctx, client, spec, enumerate.Options{Members: cfg.members, Gists: !cfg.noGists})
-	if err != nil {
-		return err
+	// Only enumerate repos/gists when something will scan them. A dork-only run
+	// (no repo scanners, no gists) skips enumeration entirely, so it neither wastes
+	// API calls nor fails on an unresolvable target.
+	var repos []model.RepoRef
+	var gists []model.GistRef
+	if len(scanners) > 0 || gistScanner != nil {
+		spec, err := specWithFile(cfg)
+		if err != nil {
+			return err
+		}
+		repos, gists, err = enumerate.Enumerate(ctx, client, spec, enumerate.Options{Members: cfg.members, Gists: !cfg.noGists})
+		if err != nil {
+			return err
+		}
 	}
 
 	var dorkCands []model.Candidate
