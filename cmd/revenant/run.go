@@ -35,6 +35,7 @@ type runConfig struct {
 	domain       string
 	dorkFile     string
 	dorkMax      int
+	analyze      bool
 }
 
 // scanner is the local alias for the per-repo secret source.
