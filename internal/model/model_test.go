@@ -21,3 +21,10 @@ func TestParseRepoRef(t *testing.T) {
 		t.Fatal("expected error for malformed repo ref")
 	}
 }
+
+func TestOccurrenceHasSource(t *testing.T) {
+	o := Occurrence{Source: "history"}
+	if o.Source != "history" {
+		t.Fatalf("Source = %q", o.Source)
+	}
+}

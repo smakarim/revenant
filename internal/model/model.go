@@ -50,6 +50,7 @@ type Occurrence struct {
 	AuthorEmail  string
 	CommittedAt  time.Time
 	WasForcePush bool
+	Source       string // "history" | "deleted"
 }
 
 // Finding is a deduped secret with all its occurrences and a blast-radius score.
