@@ -69,7 +69,7 @@ func TestCloneURLAuth(t *testing.T) {
 	if got := cloneURL(repo, ""); got != "https://github.com/acme/web.git" {
 		t.Fatalf("keyless = %q", got)
 	}
-	if got := cloneURL(repo, "ghp_x"); got != "https://ghp_x@github.com/acme/web.git" {
+	if got := cloneURL(repo, "ghp_x"); got != "https://x-access-token:ghp_x@github.com/acme/web.git" {
 		t.Fatalf("authed = %q", got)
 	}
 }
