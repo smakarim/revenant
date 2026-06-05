@@ -12,6 +12,7 @@ import (
 	"github.com/smakarim/revenant/internal/githubclient"
 	"github.com/smakarim/revenant/internal/model"
 	"github.com/smakarim/revenant/internal/report"
+	"github.com/smakarim/revenant/internal/scan"
 	"github.com/smakarim/revenant/internal/target"
 	"github.com/smakarim/revenant/internal/validate"
 )
@@ -28,27 +29,15 @@ type runConfig struct {
 	verifiedOnly bool
 }
 
-// pipelineDeps are the injectable stage functions (faked in tests).
-type pipelineDeps struct {
-	resolve  func(ctx context.Context) ([]model.RepoRef, error)
-	discover func(ctx context.Context, repo model.RepoRef) ([]model.HiddenCommit, error)
-	detect   func(ctx context.Context, repo model.RepoRef, c model.HiddenCommit) ([]model.Candidate, error)
-}
+// scanner is the local alias for the per-repo secret source.
+type scanner = scan.RepoScanner
 
-// runPipeline executes resolve → discover → detect(+validate) → correlate.
-func runPipeline(ctx context.Context, d pipelineDeps) ([]model.Finding, error) {
-	repos, err := d.resolve(ctx)
-	if err != nil {
-		return nil, err
-	}
+// runPipeline runs every scanner against every repo and correlates the candidates.
+func runPipeline(ctx context.Context, repos []model.RepoRef, scanners []scanner) ([]model.Finding, error) {
 	var all []model.Candidate
 	for _, repo := range repos {
-		commits, err := d.discover(ctx, repo)
-		if err != nil {
-			continue
-		}
-		for _, c := range commits {
-			cands, err := d.detect(ctx, repo, c)
+		for _, sc := range scanners {
+			cands, err := sc.Scan(ctx, repo)
 			if err != nil {
 				continue
 			}
@@ -58,53 +47,42 @@ func runPipeline(ctx context.Context, d pipelineDeps) ([]model.Finding, error) {
 	return correlate.Correlate(ctx, all, correlate.DefaultWeights()), nil
 }
 
+// filterVerified keeps only findings confirmed live.
+func filterVerified(fs []model.Finding) []model.Finding {
+	var out []model.Finding
+	for _, f := range fs {
+		if f.Verified {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // run wires production dependencies and executes the pipeline.
 func run(ctx context.Context, cfg runConfig) error {
 	client := githubclient.New(githubclient.Config{Tokens: cfg.tokens})
-	scanner := detect.ExecScanner{}
-	det := detect.New(scanner)
-	fetcher := fetch.New(client)
-	verifier := validate.NewTruffleHogVerifier(scanner)
+	fsScanner := detect.ExecScanner{}
 
-	// ActivityAPI is the precise primary tier (needs a token); EventsAPI is the
-	// keyless fallback. Brute-force is a slow last resort, opt-in via --bruteforce.
-	backends := []discover.Discoverer{
-		&discover.ActivityAPI{Get: client},
-		&discover.EventsAPI{Get: client},
+	scanners, err := buildScanners(cfg, client, fsScanner)
+	if err != nil {
+		return err
 	}
-	if cfg.bruteforce {
-		backends = append(backends,
-			&discover.Bruteforce{PrefixLen: 4, Probe: discover.NewProbe(client), Limit: 4096})
-	}
-	runner := discover.NewRunner(backends...)
 
 	spec, err := specWithFile(cfg)
 	if err != nil {
 		return err
 	}
-	deps := pipelineDeps{
-		resolve: func(ctx context.Context) ([]model.RepoRef, error) {
-			return target.Resolve(ctx, client, spec)
-		},
-		discover: runner.Run,
-		detect: func(ctx context.Context, repo model.RepoRef, hc model.HiddenCommit) ([]model.Candidate, error) {
-			res, err := fetcher.Fetch(ctx, repo, hc.SHA)
-			if err != nil {
-				return nil, err
-			}
-			res.Occurrence.WasForcePush = hc.WasForcePush
-			cands, err := det.Detect(ctx, repo, hc.SHA, res.Patch, res.Occurrence)
-			if err != nil {
-				return nil, err
-			}
-			return validate.Verify(ctx, cands, verifier)
-		},
-	}
-
-	var findings []model.Finding
-	findings, err = runPipeline(ctx, deps)
+	repos, err := target.Resolve(ctx, client, spec)
 	if err != nil {
 		return err
+	}
+
+	findings, err := runPipeline(ctx, repos, scanners)
+	if err != nil {
+		return err
+	}
+	if cfg.verifiedOnly {
+		findings = filterVerified(findings)
 	}
 	if cfg.output != "" {
 		f, err := os.Create(cfg.output)
@@ -117,6 +95,38 @@ func run(ctx context.Context, cfg runConfig) error {
 		}
 	}
 	return report.WriteTable(os.Stdout, findings, cfg.minScore)
+}
+
+// buildScanners assembles the enabled scanners from the config.
+func buildScanners(cfg runConfig, client *githubclient.Client, fsScanner detect.ExecScanner) ([]scanner, error) {
+	var scanners []scanner
+	if !cfg.noDeleted {
+		backends := []discover.Discoverer{
+			&discover.ActivityAPI{Get: client},
+			&discover.EventsAPI{Get: client},
+		}
+		if cfg.bruteforce {
+			backends = append(backends,
+				&discover.Bruteforce{PrefixLen: 4, Probe: discover.NewProbe(client), Limit: 4096})
+		}
+		scanners = append(scanners, &scan.DeletedScanner{
+			Source:   discover.NewRunner(backends...),
+			Fetcher:  fetch.New(client),
+			Detector: detect.New(fsScanner),
+			Verifier: validate.NewTruffleHogVerifier(fsScanner),
+		})
+	}
+	if !cfg.noHistory {
+		tok := ""
+		if len(cfg.tokens) > 0 {
+			tok = cfg.tokens[0]
+		}
+		scanners = append(scanners, &scan.HistoryScanner{Git: scan.ExecGitScanner{}, Token: tok})
+	}
+	if len(scanners) == 0 {
+		return nil, fmt.Errorf("nothing to scan: --no-history and --no-deleted are both set")
+	}
+	return scanners, nil
 }
 
 // specWithFile augments the spec with repos loaded from --repos-file.
