@@ -38,6 +38,9 @@ func main() {
 		bruteforce                           bool
 		noHistory, noDeleted, verifiedOnly   bool
 		members, noGists                     bool
+		dork                                 bool
+		domain, dorkFile                     string
+		dorkMax                              int
 	)
 	root := &cobra.Command{
 		Use:   "revenant",
@@ -59,6 +62,10 @@ func main() {
 				verifiedOnly: verifiedOnly,
 				members:      members,
 				noGists:      noGists,
+				dork:         dork,
+				domain:       domain,
+				dorkFile:     dorkFile,
+				dorkMax:      dorkMax,
 			})
 		},
 	}
@@ -75,6 +82,10 @@ func main() {
 	root.Flags().BoolVar(&verifiedOnly, "verified-only", false, "report only secrets confirmed live")
 	root.Flags().BoolVar(&members, "members", false, "also enumerate org members and scan their personal repos + gists")
 	root.Flags().BoolVar(&noGists, "no-gists", false, "skip scanning gists (on by default)")
+	root.Flags().BoolVar(&dork, "dork", false, "search all of GitHub for the target's leaks (requires --tokens)")
+	root.Flags().StringVar(&domain, "domain", "", "extra dork search term, e.g. a company domain")
+	root.Flags().StringVar(&dorkFile, "dork-file", "", "custom dork templates ({term}/{domain}); overrides built-in corpus")
+	root.Flags().IntVar(&dorkMax, "dork-max", 200, "cap on total dork hits scanned")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)

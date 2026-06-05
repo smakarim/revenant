@@ -30,6 +30,10 @@ type runConfig struct {
 	verifiedOnly bool
 	members      bool
 	noGists      bool
+	dork         bool
+	domain       string
+	dorkFile     string
+	dorkMax      int
 }
 
 // scanner is the local alias for the per-repo secret source.
