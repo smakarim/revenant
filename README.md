@@ -27,10 +27,13 @@ single zero-config command.
 
 - **Scans everything in one pass** — each repo's **reachable history** *and* its
   **deleted/force-pushed commits**, plus **gists**, merged into one deduped report with a
-  `SOURCE` tag per finding (`history` / `deleted` / `gist`). `--no-history` / `--no-deleted` /
-  `--no-gists` narrow it; `--verified-only` shows only live secrets.
+  `SOURCE` tag per finding (`history` / `deleted` / `gist` / `dork`). `--no-history` /
+  `--no-deleted` / `--no-gists` narrow it; `--verified-only` shows only live secrets.
 - **Footprint discovery** — a user's gists are scanned by default; `--members` also enumerates
   an org's members and scans their personal repos and gists.
+- **GitHub-wide dorking** — `--dork` searches *all* of GitHub (Code Search) for the target's
+  leaks using a parameterized dork corpus, scanning each matched file (`SOURCE=dork`). Add
+  `--domain acme.com`, supply `--dork-file`, or cap with `--dork-max`. Requires `--tokens`.
 - **Keyless by default** — `revenant --org acme` runs with no signup, no API keys, no
   subscription (waybackurls/gau ergonomics). A GitHub PAT is optional and only adds speed.
 - **Tiered discovery** — the repo **activity log** (`force_push`/`branch_deletion`
@@ -96,6 +99,10 @@ SCORE  TYPE    STATUS      AUTHORS  FIRST_COMMIT
 | `--verified-only` | Report only secrets confirmed live |
 | `--members` | Also enumerate org members and scan their personal repos + gists |
 | `--no-gists` | Skip scanning gists (on by default) |
+| `--dork` | Search all of GitHub for the target's leaks (requires `--tokens`) |
+| `--domain` | Extra dork search term (e.g. a company domain) |
+| `--dork-file` | Custom dork templates (`{term}`/`{domain}`); overrides built-in corpus |
+| `--dork-max` | Cap on total dork hits scanned (default 200) |
 | `-o, --output` | Write JSON findings to a file |
 
 > **Tokens:** the activity-log tier (the precise, immediate one) needs a token with repo
