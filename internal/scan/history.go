@@ -1,8 +1,11 @@
 package scan
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -102,4 +105,31 @@ func parseGitTime(s string) time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+// ExecGitScanner is the production gitScanner that shells out to trufflehog.
+type ExecGitScanner struct {
+	Binary string // defaults to "trufflehog"
+}
+
+// ScanGit runs `trufflehog git <url> --json` (verification on by default) and
+// returns stdout split into non-empty JSON lines.
+func (e ExecGitScanner) ScanGit(ctx context.Context, repoURL string) ([][]byte, error) {
+	bin := e.Binary
+	if bin == "" {
+		bin = "trufflehog"
+	}
+	cmd := exec.CommandContext(ctx, bin, "git", repoURL, "--json")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("trufflehog git: %w (%s)", err, stderr.String())
+	}
+	var lines [][]byte
+	for _, l := range bytes.Split(stdout.Bytes(), []byte("\n")) {
+		if len(bytes.TrimSpace(l)) > 0 {
+			lines = append(lines, l)
+		}
+	}
+	return lines, nil
 }
