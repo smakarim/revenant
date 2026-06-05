@@ -101,6 +101,9 @@ func dorkEnabled(cfg runConfig) (bool, error) {
 	if firstToken(cfg.tokens) == "" {
 		return false, fmt.Errorf("dorking requires a token (--tokens): GitHub code search needs authentication")
 	}
+	if dorkTerm(cfg.spec) == "" {
+		return false, fmt.Errorf("dorking requires --org or --user as the search term (--repos has none)")
+	}
 	return true, nil
 }
 
