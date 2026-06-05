@@ -35,6 +35,7 @@ func main() {
 		org, user, reposFile, output, tokens string
 		repos                                []string
 		minScore                             float64
+		bruteforce                           bool
 	)
 	root := &cobra.Command{
 		Use:   "revenant",
@@ -45,11 +46,12 @@ func main() {
 				return err
 			}
 			return run(cmd.Context(), runConfig{
-				spec:      spec,
-				tokens:    splitTokens(tokens),
-				output:    output,
-				minScore:  minScore,
-				reposFile: reposFile,
+				spec:       spec,
+				tokens:     splitTokens(tokens),
+				output:     output,
+				minScore:   minScore,
+				reposFile:  reposFile,
+				bruteforce: bruteforce,
 			})
 		},
 	}
@@ -60,6 +62,7 @@ func main() {
 	root.Flags().StringVarP(&output, "output", "o", "", "write JSON findings to this file")
 	root.Flags().StringVar(&tokens, "tokens", "", "optional GitHub PATs (comma-separated) for speed")
 	root.Flags().Float64Var(&minScore, "min-score", 0, "hide findings below this blast-radius score")
+	root.Flags().BoolVar(&bruteforce, "bruteforce", false, "also brute-force short SHAs (slow keyless fallback; off by default)")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)

@@ -17,11 +17,12 @@ import (
 )
 
 type runConfig struct {
-	spec      target.Spec
-	tokens    []string
-	output    string
-	minScore  float64
-	reposFile string
+	spec       target.Spec
+	tokens     []string
+	output     string
+	minScore   float64
+	reposFile  string
+	bruteforce bool
 }
 
 // pipelineDeps are the injectable stage functions (faked in tests).
@@ -62,10 +63,17 @@ func run(ctx context.Context, cfg runConfig) error {
 	fetcher := fetch.New(client)
 	verifier := validate.NewTruffleHogVerifier(scanner)
 
-	runner := discover.NewRunner(
-		&discover.ClickHouse{Query: discover.NewCHQuery(client, "https://play.clickhouse.com")},
-		&discover.Bruteforce{PrefixLen: 4, Probe: discover.NewProbe(client), Limit: 4096}, // capped best-effort keyless fallback; serial probes
-	)
+	// ActivityAPI is the precise primary tier (needs a token); EventsAPI is the
+	// keyless fallback. Brute-force is a slow last resort, opt-in via --bruteforce.
+	backends := []discover.Discoverer{
+		&discover.ActivityAPI{Get: client},
+		&discover.EventsAPI{Get: client},
+	}
+	if cfg.bruteforce {
+		backends = append(backends,
+			&discover.Bruteforce{PrefixLen: 4, Probe: discover.NewProbe(client), Limit: 4096})
+	}
+	runner := discover.NewRunner(backends...)
 
 	spec, err := specWithFile(cfg)
 	if err != nil {
@@ -81,6 +89,7 @@ func run(ctx context.Context, cfg runConfig) error {
 			if err != nil {
 				return nil, err
 			}
+			res.Occurrence.WasForcePush = hc.WasForcePush
 			cands, err := det.Detect(ctx, repo, hc.SHA, res.Patch, res.Occurrence)
 			if err != nil {
 				return nil, err

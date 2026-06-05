@@ -27,8 +27,9 @@ single zero-config command.
 
 - **Keyless by default** — `revenant --org acme` runs with no signup, no API keys, no
   subscription (waybackurls/gau ergonomics). A GitHub PAT is optional and only adds speed.
-- **Tiered discovery** — public ClickHouse `github_events` archive → CFOR short-SHA
-  brute-force. (A GH Archive file backend exists behind an interface; see Limitations.)
+- **Tiered discovery** — the repo **activity log** (`force_push`/`branch_deletion`
+  entries carry the overwritten `before` SHA — precise and immediate) → **Events API**
+  (keyless fallback) → optional CFOR short-SHA brute-force (`--bruteforce`).
 - **Live verification** — wraps TruffleHog's verified detectors; each unique secret is
   verified exactly once (content-addressed cache).
 - **Developer correlation** — every finding is tied back to `org → repo → commit → author`,
@@ -83,7 +84,12 @@ SCORE  TYPE    STATUS      AUTHORS  FIRST_COMMIT
 | `--repos-file` | File of newline-delimited `owner/name` repos |
 | `--tokens` | Optional GitHub PAT(s), comma-separated — speed only |
 | `--min-score` | Hide findings below this blast-radius score |
+| `--bruteforce` | Also brute-force short SHAs (slow keyless fallback; off by default) |
 | `-o, --output` | Write JSON findings to a file |
+
+> **Tokens:** the activity-log tier (the precise, immediate one) needs a token with repo
+> read access — pass any free PAT via `--tokens`. Without a token, discovery falls back to
+> the slower keyless Events API and `--bruteforce`.
 
 ## How it works
 
@@ -91,23 +97,25 @@ SCORE  TYPE    STATUS      AUTHORS  FIRST_COMMIT
 target → discover → fetch → detect → validate → correlate → report
 ```
 
-1. **Discover** deleted commits: public ClickHouse `github_events`, then CFOR short-SHA
-   brute-force against the keyless commit endpoint.
-2. **Fetch** each dangling commit via the keyless `.patch` web endpoint (resolves even
-   for "deleted" commits).
-3. **Detect** secrets with TruffleHog over the staged patch.
+1. **Discover** deleted commits: read the repo activity log for `force_push` /
+   `branch_deletion` entries and take their `before` SHA (the now-unreachable commit);
+   fall back to the Events API, or `--bruteforce` short-SHA probing.
+2. **Fetch** each dangling commit via the GitHub commits API (resolves commits by SHA
+   even when they're unreachable from any branch).
+3. **Detect** secrets with TruffleHog over the recovered diff.
 4. **Validate** each unique secret once — is it still live?
 5. **Correlate** + score, then **report** as a ranked table or JSON.
 
 ## Limitations (v1)
 
-- **Serial execution.** Repos, commits, and brute-force probes are processed one at a time.
-  Large targets will be slow; concurrency is planned.
-- **Brute-force is a capped best-effort fallback.** Keyless short-SHA probing is rate-limited
-  by GitHub and capped (default 4096 probes/repo). For real coverage, rely on the ClickHouse
-  archive tier and/or pass `--tokens`.
-- **GH Archive file backend is not wired in v1.** The `archive-files` parser exists behind an
-  interface but has no production downloader yet; discovery uses ClickHouse + brute-force.
+- **Recent-history window.** The activity log and Events API cover roughly the last ~90 days
+  / a few hundred events per repo. Older force-pushes need a GH Archive / BigQuery backfill,
+  which is out of scope for the keyless default (the `archive-files` parser exists behind an
+  interface for a future downloader).
+- **Serial execution.** Repos and commits are processed one at a time. Large targets will be
+  slow; concurrency is planned.
+- **Brute-force is a slow opt-in fallback.** `--bruteforce` short-SHA probing is rate-limited
+  by GitHub and capped (4096 probes/repo). Prefer a token + the activity tier for real coverage.
 
 ## Contributing
 
