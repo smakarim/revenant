@@ -2,6 +2,7 @@ package fetch
 
 import (
 	"context"
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -35,5 +36,18 @@ func TestFetchParsesAuthorAndDiff(t *testing.T) {
 	}
 	if !strings.Contains(string(res.Patch), "creds.env") {
 		t.Fatalf("expected diff to include filename, got: %q", string(res.Patch))
+	}
+}
+
+func TestFetchFileDecodesBase64(t *testing.T) {
+	enc := base64.StdEncoding.EncodeToString([]byte("AWS_SECRET=AKIAEXAMPLE"))
+	js := `{"content":"` + enc + `","encoding":"base64"}`
+	f := New(fakeGetter{body: []byte(js)})
+	got, err := f.FetchFile(context.Background(), model.RepoRef{Owner: "a", Name: "b"}, "dir/x.env")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "AWS_SECRET=AKIAEXAMPLE" {
+		t.Fatalf("got %q", string(got))
 	}
 }
