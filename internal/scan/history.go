@@ -1,0 +1,105 @@
+package scan
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/smakarim/revenant/internal/model"
+)
+
+// gitScanner runs `trufflehog git <url>` and returns its raw JSON output lines.
+// Injected for testing; the production impl is ExecGitScanner.
+type gitScanner interface {
+	ScanGit(ctx context.Context, repoURL string) ([][]byte, error)
+}
+
+// HistoryScanner scans a repo's full reachable history via TruffleHog and maps the
+// results to candidates. TruffleHog clones, walks every commit, detects, and
+// verifies in one shot, so Verified comes straight from its output.
+type HistoryScanner struct {
+	Git   gitScanner
+	Token string // clone auth; "" = keyless
+}
+
+type thGitResult struct {
+	DetectorName   string `json:"DetectorName"`
+	Raw            string `json:"Raw"`
+	Verified       bool   `json:"Verified"`
+	SourceMetadata struct {
+		Data struct {
+			Git struct {
+				Commit    string `json:"commit"`
+				File      string `json:"file"`
+				Email     string `json:"email"`
+				Timestamp string `json:"timestamp"`
+			} `json:"Git"`
+		} `json:"Data"`
+	} `json:"SourceMetadata"`
+}
+
+// cloneURL builds the HTTPS clone URL, embedding the token when present.
+func cloneURL(repo model.RepoRef, token string) string {
+	if token != "" {
+		return "https://" + token + "@github.com/" + repo.Owner + "/" + repo.Name + ".git"
+	}
+	return "https://github.com/" + repo.Owner + "/" + repo.Name + ".git"
+}
+
+// Scan runs TruffleHog over the repo's history and returns candidates tagged
+// Source="history".
+func (h *HistoryScanner) Scan(ctx context.Context, repo model.RepoRef) ([]model.Candidate, error) {
+	lines, err := h.Git.ScanGit(ctx, cloneURL(repo, h.Token))
+	if err != nil {
+		return nil, err
+	}
+	var out []model.Candidate
+	for _, line := range lines {
+		var r thGitResult
+		if err := json.Unmarshal(line, &r); err != nil {
+			continue
+		}
+		if r.Raw == "" || r.DetectorName == "" {
+			continue
+		}
+		g := r.SourceMetadata.Data.Git
+		name, email := parseAuthor(g.Email)
+		occ := model.Occurrence{
+			Repo:        repo,
+			SHA:         g.Commit,
+			AuthorName:  name,
+			AuthorEmail: email,
+			CommittedAt: parseGitTime(g.Timestamp),
+			Source:      "history",
+		}
+		out = append(out, model.Candidate{
+			SecretType: r.DetectorName,
+			Raw:        r.Raw,
+			Verified:   r.Verified,
+			Repo:       repo,
+			SHA:        g.Commit,
+			Occurrence: occ,
+		})
+	}
+	return out, nil
+}
+
+// parseAuthor splits "Name <email>" into parts; a bare string is treated as email.
+func parseAuthor(s string) (name, email string) {
+	s = strings.TrimSpace(s)
+	if i := strings.LastIndex(s, "<"); i >= 0 {
+		return strings.TrimSpace(s[:i]), strings.Trim(strings.TrimSpace(s[i:]), "<>")
+	}
+	return "", s
+}
+
+// parseGitTime parses TruffleHog's git timestamp leniently.
+func parseGitTime(s string) time.Time {
+	for _, layout := range []string{"2006-01-02 15:04:05 -0700", time.RFC3339} {
+		if t, err := time.Parse(layout, strings.TrimSpace(s)); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
+}

@@ -1,0 +1,2 @@
+{"DetectorName":"AWS","Raw":"AKIAEXAMPLE1","Verified":true,"SourceMetadata":{"Data":{"Git":{"commit":"abc123","file":"config.env","email":"Jane Dev <jane@acme.io>","timestamp":"2024-11-01 09:14:28 +0000"}}}}
+{"DetectorName":"Slack","Raw":"xoxb-2","Verified":false,"SourceMetadata":{"Data":{"Git":{"commit":"def456","file":"notes.txt","email":"bob@acme.io","timestamp":"2023-05-15 18:40:00 +0000"}}}}
