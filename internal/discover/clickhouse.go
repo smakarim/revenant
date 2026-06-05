@@ -3,7 +3,7 @@ package discover
 import (
 	"context"
 
-	"github.com/abdulkarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/model"
 )
 
 // CHRow is one row from the ClickHouse github_events query.

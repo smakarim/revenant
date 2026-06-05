@@ -5,8 +5,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/abdulkarim/revenant/internal/detect"
-	"github.com/abdulkarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/detect"
+	"github.com/smakarim/revenant/internal/model"
 )
 
 // NewTruffleHogVerifier verifies one secret by writing it to a temp file and

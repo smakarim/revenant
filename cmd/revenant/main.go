@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/abdulkarim/revenant/internal/target"
+	"github.com/smakarim/revenant/internal/target"
 )
 
 func buildSpec(org, user string, repos []string, reposFile string) (target.Spec, error) {
@@ -33,8 +33,8 @@ func buildSpec(org, user string, repos []string, reposFile string) (target.Spec,
 func main() {
 	var (
 		org, user, reposFile, output, tokens string
-		repos                                 []string
-		minScore                              float64
+		repos                                []string
+		minScore                             float64
 	)
 	root := &cobra.Command{
 		Use:   "revenant",
@@ -78,4 +78,3 @@ func splitTokens(s string) []string {
 	}
 	return out
 }
-

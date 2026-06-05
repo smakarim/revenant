@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"net/url"
 
-	"github.com/abdulkarim/revenant/internal/githubclient"
-	"github.com/abdulkarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/githubclient"
+	"github.com/smakarim/revenant/internal/model"
 )
 
 func commitProbeURL(repo model.RepoRef, prefix string) string {
