@@ -12,6 +12,7 @@ import (
 	"github.com/smakarim/revenant/internal/enumerate"
 	"github.com/smakarim/revenant/internal/fetch"
 	"github.com/smakarim/revenant/internal/githubclient"
+	"github.com/smakarim/revenant/internal/keyintel"
 	"github.com/smakarim/revenant/internal/model"
 	"github.com/smakarim/revenant/internal/report"
 	"github.com/smakarim/revenant/internal/scan"
@@ -42,8 +43,8 @@ type runConfig struct {
 type scanner = scan.RepoScanner
 
 // runPipeline runs repo scanners over every repo and the gist scanner over every
-// gist, appends any dork candidates, then correlates all candidates.
-func runPipeline(ctx context.Context, repos []model.RepoRef, scanners []scanner, gists []model.GistRef, gistScanner *scan.GistScanner, dorkCands []model.Candidate) ([]model.Finding, error) {
+// gist, appends dork candidates, optionally enriches all candidates, then correlates.
+func runPipeline(ctx context.Context, repos []model.RepoRef, scanners []scanner, gists []model.GistRef, gistScanner *scan.GistScanner, dorkCands []model.Candidate, enrich func(context.Context, []model.Candidate) []model.Candidate) ([]model.Finding, error) {
 	var all []model.Candidate
 	for _, repo := range repos {
 		for _, sc := range scanners {
@@ -64,6 +65,9 @@ func runPipeline(ctx context.Context, repos []model.RepoRef, scanners []scanner,
 		}
 	}
 	all = append(all, dorkCands...)
+	if enrich != nil {
+		all = enrich(ctx, all)
+	}
 	return correlate.Correlate(ctx, all, correlate.DefaultWeights()), nil
 }
 
@@ -192,7 +196,15 @@ func run(ctx context.Context, cfg runConfig) error {
 		dorkCands = dorkCandidates(ctx, cfg, client, fsScanner)
 	}
 
-	findings, err := runPipeline(ctx, repos, scanners, gists, gistScanner, dorkCands)
+	var enrich func(context.Context, []model.Candidate) []model.Candidate
+	if cfg.analyze {
+		analyzers := map[string]keyintel.Analyzer{"Github": &keyintel.GitHubAnalyzer{}}
+		enrich = func(ctx context.Context, c []model.Candidate) []model.Candidate {
+			return keyintel.Enrich(ctx, c, analyzers)
+		}
+	}
+
+	findings, err := runPipeline(ctx, repos, scanners, gists, gistScanner, dorkCands, enrich)
 	if err != nil {
 		return err
 	}
@@ -209,7 +221,10 @@ func run(ctx context.Context, cfg runConfig) error {
 			return err
 		}
 	}
-	return report.WriteTable(os.Stdout, findings, cfg.minScore)
+	if err := report.WriteTable(os.Stdout, findings, cfg.minScore); err != nil {
+		return err
+	}
+	return report.WriteIntel(os.Stdout, findings)
 }
 
 // buildScanners assembles the enabled repo scanners from the config. It may return
