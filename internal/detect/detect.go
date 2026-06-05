@@ -2,8 +2,11 @@
 package detect
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"os/exec"
 
 	"github.com/abdulkarim/revenant/internal/model"
 )
@@ -53,4 +56,35 @@ func (d *Detector) Detect(ctx context.Context, repo model.RepoRef, sha string, p
 		})
 	}
 	return out, nil
+}
+
+// ExecScanner is the production Scanner that shells out to the trufflehog binary.
+type ExecScanner struct {
+	Binary string // defaults to "trufflehog"
+}
+
+// Scan writes nothing itself (the caller stages files into dir) and runs
+// trufflehog filesystem over dir, returning stdout split into JSON lines.
+func (e ExecScanner) Scan(ctx context.Context, dir string, verify bool) ([][]byte, error) {
+	bin := e.Binary
+	if bin == "" {
+		bin = "trufflehog"
+	}
+	args := []string{"filesystem", dir, "--json"}
+	if !verify {
+		args = append(args, "--no-verification")
+	}
+	cmd := exec.CommandContext(ctx, bin, args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("trufflehog: %w (%s)", err, stderr.String())
+	}
+	var lines [][]byte
+	for _, l := range bytes.Split(stdout.Bytes(), []byte("\n")) {
+		if len(bytes.TrimSpace(l)) > 0 {
+			lines = append(lines, l)
+		}
+	}
+	return lines, nil
 }
