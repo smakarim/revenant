@@ -17,12 +17,15 @@ import (
 )
 
 type runConfig struct {
-	spec       target.Spec
-	tokens     []string
-	output     string
-	minScore   float64
-	reposFile  string
-	bruteforce bool
+	spec         target.Spec
+	tokens       []string
+	output       string
+	minScore     float64
+	reposFile    string
+	bruteforce   bool
+	noHistory    bool
+	noDeleted    bool
+	verifiedOnly bool
 }
 
 // pipelineDeps are the injectable stage functions (faked in tests).

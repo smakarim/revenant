@@ -36,6 +36,7 @@ func main() {
 		repos                                []string
 		minScore                             float64
 		bruteforce                           bool
+		noHistory, noDeleted, verifiedOnly   bool
 	)
 	root := &cobra.Command{
 		Use:   "revenant",
@@ -46,12 +47,15 @@ func main() {
 				return err
 			}
 			return run(cmd.Context(), runConfig{
-				spec:       spec,
-				tokens:     splitTokens(tokens),
-				output:     output,
-				minScore:   minScore,
-				reposFile:  reposFile,
-				bruteforce: bruteforce,
+				spec:         spec,
+				tokens:       splitTokens(tokens),
+				output:       output,
+				minScore:     minScore,
+				reposFile:    reposFile,
+				bruteforce:   bruteforce,
+				noHistory:    noHistory,
+				noDeleted:    noDeleted,
+				verifiedOnly: verifiedOnly,
 			})
 		},
 	}
@@ -63,6 +67,9 @@ func main() {
 	root.Flags().StringVar(&tokens, "tokens", "", "optional GitHub PATs (comma-separated) for speed")
 	root.Flags().Float64Var(&minScore, "min-score", 0, "hide findings below this blast-radius score")
 	root.Flags().BoolVar(&bruteforce, "bruteforce", false, "also brute-force short SHAs (slow keyless fallback; off by default)")
+	root.Flags().BoolVar(&noHistory, "no-history", false, "skip scanning each repo's reachable history")
+	root.Flags().BoolVar(&noDeleted, "no-deleted", false, "skip mining deleted/force-pushed commits")
+	root.Flags().BoolVar(&verifiedOnly, "verified-only", false, "report only secrets confirmed live")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
