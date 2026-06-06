@@ -44,7 +44,7 @@ type thGitResult struct {
 
 // cloneURL builds the HTTPS clone URL, embedding the token when present. GitHub
 // PAT auth over HTTPS needs a username, so the token goes in the password position
-// behind the conventional "x-access-token" user — a bare "<token>@host" makes git
+// behind the conventional "x-access-token" user, since a bare "<token>@host" makes git
 // treat the token as a username with no password and the clone fails.
 func cloneURL(repo model.RepoRef, token string) string {
 	if token != "" {
