@@ -158,7 +158,8 @@ target -> discover -> fetch -> detect -> validate -> correlate -> report
   built yet (the parser exists behind an interface for it).
 - Repos, gists, and dork hits scan concurrently (default 8 workers; tune with `--concurrency`).
   Brute-force probing within a single repo is still serial, since it is a rate-limited, opt-in
-  fallback.
+  fallback. On a single token, high concurrency can cause GitHub to throttle and occasionally
+  skip requests; pass several `--tokens` or lower `--concurrency` for maximum completeness.
 - Brute-force is a slow, opt-in fallback. It is rate-limited by GitHub and capped per repo.
   Prefer a token and the activity tier.
 - Live-key intelligence covers GitHub tokens. Other key types are not analyzed yet.
