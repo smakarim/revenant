@@ -15,12 +15,39 @@ deduplicated, attributed to the author who committed it, and ranked by a blast-r
 Revoking a leaked credential without rotating it is not enough. GitHub keeps the commit
 objects, so the secret stays reachable by its SHA. Revenant is built to find those.
 
+Built and maintained by [smakarim](https://github.com/smakarim).
+
 ## Why
 
 TruffleHog, Gitleaks, and GitHound scan the current state of repositories you already know
 about. The deleted and force-pushed surface, where credentials get "removed" and forgotten,
 is not covered by those tools. Revenant targets that surface and folds the ordinary history
 scan into the same run, so you do not have to stitch several tools together.
+
+## How Revenant compares
+
+Revenant is a reconnaissance and orchestration layer. It uses TruffleHog as its detection and
+verification engine and adds the surfaces and correlation that the tools below do not combine
+on their own. The table reflects each tool's documented, out-of-the-box behavior.
+
+| Capability | Revenant | TruffleHog | Gitleaks | GitHound | GitDorker |
+|---|---|---|---|---|---|
+| Reachable git history scan | Yes | Yes | Yes | Yes | No |
+| Deleted / force-pushed commit recovery | Yes | Yes (1) | No | No | No |
+| Live secret verification | Yes (2) | Yes | No | No | No |
+| GitHub-wide code-search dorking | Yes | No | No | Yes | Yes |
+| Gist scanning | Yes | Yes | No | Yes | No |
+| Org member footprint enumeration | Yes | Partial | No | No | No |
+| Key scope / permission analysis | Yes (GitHub) | Yes | No | No | No |
+| Developer correlation and blast-radius ranking | Yes | No | No | No | No |
+
+1. TruffleHog recovers deleted and private commits with its experimental
+   `github-experimental --object-discovery` mode. Revenant instead reads the repository
+   activity log, which is immediate and does not brute-force commit hashes.
+2. Revenant does not reimplement detection. It runs TruffleHog for detection and verification,
+   so its value is breadth and correlation rather than better detectors: reachable history,
+   deleted commits, gists, and code-search dorking in one pass, deduplicated, attributed to the
+   author, and ranked.
 
 ## Features
 
