@@ -53,6 +53,7 @@ func main() {
 		analyze                              bool
 		domain, dorkFile                     string
 		dorkMax                              int
+		concurrency                          int
 	)
 	root := &cobra.Command{
 		Use:   "revenant",
@@ -80,6 +81,7 @@ func main() {
 				dorkFile:     dorkFile,
 				dorkMax:      dorkMax,
 				analyze:      analyze,
+				concurrency:  concurrency,
 			})
 		},
 	}
@@ -101,6 +103,7 @@ func main() {
 	root.Flags().StringVar(&dorkFile, "dork-file", "", "custom dork templates ({term}/{domain}); overrides built-in corpus")
 	root.Flags().IntVar(&dorkMax, "dork-max", 200, "cap on total dork hits scanned")
 	root.Flags().BoolVar(&analyze, "analyze", false, "enumerate capabilities of verified keys (GitHub tokens)")
+	root.Flags().IntVar(&concurrency, "concurrency", 8, "max repos/gists/dork-hits scanned in parallel")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)

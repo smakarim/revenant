@@ -14,6 +14,7 @@ import (
 	"github.com/smakarim/revenant/internal/githubclient"
 	"github.com/smakarim/revenant/internal/keyintel"
 	"github.com/smakarim/revenant/internal/model"
+	"github.com/smakarim/revenant/internal/parallel"
 	"github.com/smakarim/revenant/internal/report"
 	"github.com/smakarim/revenant/internal/scan"
 	"github.com/smakarim/revenant/internal/target"
@@ -37,33 +38,42 @@ type runConfig struct {
 	dorkFile     string
 	dorkMax      int
 	analyze      bool
+	concurrency  int
 }
 
 // scanner is the local alias for the per-repo secret source.
 type scanner = scan.RepoScanner
 
-// runPipeline runs repo scanners over every repo and the gist scanner over every
-// gist, appends dork candidates, optionally enriches all candidates, then correlates.
-func runPipeline(ctx context.Context, repos []model.RepoRef, scanners []scanner, gists []model.GistRef, gistScanner *scan.GistScanner, dorkCands []model.Candidate, enrich func(context.Context, []model.Candidate) []model.Candidate) ([]model.Finding, error) {
-	var all []model.Candidate
-	for _, repo := range repos {
+// runPipeline scans every repo (and gist, and dork candidate set) with bounded
+// concurrency, optionally enriches, then correlates. Output order is deterministic
+// because correlate sorts by score.
+func runPipeline(ctx context.Context, repos []model.RepoRef, scanners []scanner, gists []model.GistRef, gistScanner *scan.GistScanner, dorkCands []model.Candidate, enrich func(context.Context, []model.Candidate) []model.Candidate, concurrency int) ([]model.Finding, error) {
+	repoCands := parallel.FlatMap(ctx, repos, concurrency, func(ctx context.Context, repo model.RepoRef) []model.Candidate {
+		var c []model.Candidate
 		for _, sc := range scanners {
-			cands, err := sc.Scan(ctx, repo)
+			r, err := sc.Scan(ctx, repo)
 			if err != nil {
 				continue
 			}
-			all = append(all, cands...)
+			c = append(c, r...)
 		}
-	}
+		return c
+	})
+
+	var gistCands []model.Candidate
 	if gistScanner != nil {
-		for _, gist := range gists {
-			cands, err := gistScanner.ScanGist(ctx, gist)
+		gistCands = parallel.FlatMap(ctx, gists, concurrency, func(ctx context.Context, g model.GistRef) []model.Candidate {
+			c, err := gistScanner.ScanGist(ctx, g)
 			if err != nil {
-				continue
+				return nil
 			}
-			all = append(all, cands...)
-		}
+			return c
+		})
 	}
+
+	all := make([]model.Candidate, 0, len(repoCands)+len(gistCands)+len(dorkCands))
+	all = append(all, repoCands...)
+	all = append(all, gistCands...)
 	all = append(all, dorkCands...)
 	if enrich != nil {
 		all = enrich(ctx, all)
@@ -136,24 +146,22 @@ func dorkCandidates(ctx context.Context, cfg runConfig, client *githubclient.Cli
 		fmt.Fprintf(os.Stderr, "revenant: dork hits capped at %d (more exist)\n", cfg.dorkMax)
 	}
 
-	var all []model.Candidate
-	for _, h := range hits {
+	return parallel.FlatMap(ctx, hits, cfg.concurrency, func(ctx context.Context, h dork.Hit) []model.Candidate {
 		content, err := fetcher.FetchFile(ctx, h.Repo, h.Path)
 		if err != nil {
-			continue
+			return nil
 		}
 		occ := model.Occurrence{Repo: h.Repo, SHA: h.Path, Source: "dork"}
 		cands, err := det.Detect(ctx, h.Repo, "dorkhit", content, occ)
 		if err != nil {
-			continue
+			return nil
 		}
 		cands, err = validate.Verify(ctx, cands, verifier)
 		if err != nil {
-			continue
+			return nil
 		}
-		all = append(all, cands...)
-	}
-	return all
+		return cands
+	})
 }
 
 // run wires production dependencies and executes the pipeline.
@@ -204,7 +212,7 @@ func run(ctx context.Context, cfg runConfig) error {
 		}
 	}
 
-	findings, err := runPipeline(ctx, repos, scanners, gists, gistScanner, dorkCands, enrich)
+	findings, err := runPipeline(ctx, repos, scanners, gists, gistScanner, dorkCands, enrich, cfg.concurrency)
 	if err != nil {
 		return err
 	}
