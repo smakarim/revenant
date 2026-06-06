@@ -11,7 +11,7 @@ import (
 // ActivityAPI discovers dangling commits from a repo's activity log
 // (GET /repos/{owner}/{repo}/activity). Unlike the events firehose this is
 // immediate and precise: "force_push" and "branch_deletion" entries carry the
-// overwritten `before` SHA — exactly the now-unreachable commit where deleted
+// overwritten `before` SHA, exactly the now-unreachable commit where deleted
 // secrets live. Requires a token (the activity endpoint needs repo read access);
 // EventsAPI is the keyless fallback.
 type ActivityAPI struct {
