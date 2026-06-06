@@ -25,7 +25,7 @@ func DefaultWeights() Weights {
 		PerOccurrence: 2,
 		TypeSeverity: map[string]float64{
 			"AWS":    50,
-			"GitHub": 50,
+			"Github": 50, // TruffleHog's detector name is "Github", not "GitHub"
 			"Stripe": 20,
 		},
 	}

@@ -8,6 +8,18 @@ import (
 	"github.com/smakarim/revenant/internal/model"
 )
 
+func TestCorrelateAppliesGithubSeverity(t *testing.T) {
+	repo := model.RepoRef{Owner: "a", Name: "b"}
+	cands := []model.Candidate{
+		{SecretType: "Github", Raw: "g", Verified: false,
+			Occurrence: model.Occurrence{Repo: repo, SHA: "s"}},
+	}
+	got := Correlate(context.Background(), cands, DefaultWeights())
+	if len(got) != 1 || got[0].Score < 50 {
+		t.Fatalf("github type-severity bump not applied: %+v", got)
+	}
+}
+
 func TestCorrelateGroupsAndScores(t *testing.T) {
 	repo := model.RepoRef{Owner: "acme", Name: "web"}
 	t1 := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
