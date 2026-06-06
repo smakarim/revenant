@@ -10,6 +10,17 @@ import (
 	"github.com/smakarim/revenant/internal/target"
 )
 
+const banner = `
+ ____                                 _
+|  _ \ _____   _____ _ __   __ _ _ __ | |_
+| |_) / _ \ \ / / _ \ '_ \ / _' | '_ \| __|
+|  _ <  __/\ V /  __/ | | | (_| | | | | |_
+|_| \_\___| \_/ \___|_| |_|\__,_|_| |_|\__|
+
+  Recover deleted GitHub commits and scan them for live secrets
+  by smakarim
+`
+
 func buildSpec(org, user string, repos []string, reposFile string) (target.Spec, error) {
 	set := 0
 	if org != "" {
@@ -47,6 +58,7 @@ func main() {
 		Use:   "revenant",
 		Short: "Recover deleted/force-pushed GitHub commits and find live secrets",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			fmt.Fprint(os.Stderr, banner)
 			spec, err := buildSpec(org, user, repos, reposFile)
 			if err != nil {
 				return err
