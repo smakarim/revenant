@@ -14,7 +14,7 @@ type Getter interface {
 }
 
 // EventsAPI discovers candidate dangling commits from a repo's recent public
-// events. Each PushEvent payload carries a `before` SHA — the prior ref tip. For a
+// events. Each PushEvent payload carries a `before` SHA, the prior ref tip. For a
 // force-push or branch delete that commit is no longer reachable from any branch
 // but is still fetchable by SHA, which is exactly where deleted secrets hide.
 //

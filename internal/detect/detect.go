@@ -14,7 +14,7 @@ import (
 )
 
 // Scanner runs TruffleHog over a directory and returns its raw JSON output lines.
-// verify toggles credential verification (detect calls with verify=false — that's
+// verify toggles credential verification (detect calls with verify=false, that's
 // validate's job, deduped). Injected for tests.
 type Scanner interface {
 	Scan(ctx context.Context, dir string, verify bool) ([][]byte, error)

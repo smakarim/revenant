@@ -9,8 +9,8 @@ import (
 
 // IsThrottle reports whether resp is a rate-limit/throttle response that should
 // be retried rather than treated as a hard failure. This is the #3658 fix: a 403
-// with remaining==0, or any Retry-After, or a 429, is throttling — NOT "forbidden"
-// and NOT "secret unverified".
+// with remaining==0, or any Retry-After, or a 429, is throttling, not "forbidden"
+// and not "secret unverified".
 func IsThrottle(resp *http.Response) bool {
 	if resp == nil {
 		return false
