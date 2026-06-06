@@ -34,6 +34,9 @@ single zero-config command.
 - **GitHub-wide dorking** — `--dork` searches *all* of GitHub (Code Search) for the target's
   leaks using a parameterized dork corpus, scanning each matched file (`SOURCE=dork`). Add
   `--domain acme.com`, supply `--dork-file`, or cap with `--dork-max`. Requires `--tokens`.
+- **Live-key intelligence** — `--analyze` enumerates what a *verified* GitHub token can actually
+  do (identity + scopes, e.g. `user:bob; scopes: repo, workflow, admin:org`), printed in a
+  "Key intelligence" section. Turns "it's live" into blast radius.
 - **Keyless by default** — `revenant --org acme` runs with no signup, no API keys, no
   subscription (waybackurls/gau ergonomics). A GitHub PAT is optional and only adds speed.
 - **Tiered discovery** — the repo **activity log** (`force_push`/`branch_deletion`
@@ -103,6 +106,7 @@ SCORE  TYPE    STATUS      AUTHORS  FIRST_COMMIT
 | `--domain` | Extra dork search term (e.g. a company domain) |
 | `--dork-file` | Custom dork templates (`{term}`/`{domain}`); overrides built-in corpus |
 | `--dork-max` | Cap on total dork hits scanned (default 200) |
+| `--analyze` | Enumerate capabilities of verified keys (GitHub tokens) |
 | `-o, --output` | Write JSON findings to a file |
 
 > **Tokens:** the activity-log tier (the precise, immediate one) needs a token with repo

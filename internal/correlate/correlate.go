@@ -25,7 +25,7 @@ func DefaultWeights() Weights {
 		PerOccurrence: 2,
 		TypeSeverity: map[string]float64{
 			"AWS":    50,
-			"GitHub": 50,
+			"Github": 50, // TruffleHog's detector name is "Github", not "GitHub"
 			"Stripe": 20,
 		},
 	}
@@ -44,6 +44,9 @@ func Correlate(_ context.Context, cands []model.Candidate, w Weights) []model.Fi
 			authors[c.Raw] = map[string]bool{}
 		}
 		f.Verified = f.Verified || c.Verified
+		if f.Capabilities == "" && c.Capabilities != "" {
+			f.Capabilities = c.Capabilities
+		}
 		f.Occurrences = append(f.Occurrences, c.Occurrence)
 		if c.Occurrence.AuthorEmail != "" {
 			authors[c.Raw][strings.ToLower(c.Occurrence.AuthorEmail)] = true
