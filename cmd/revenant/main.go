@@ -58,6 +58,13 @@ func main() {
 	root := &cobra.Command{
 		Use:   "revenant",
 		Short: "Recover deleted/force-pushed GitHub commits and find live secrets",
+		Long: `Revenant recovers deleted and force-pushed GitHub commits and scans them for live
+secrets. In one run it also scans reachable history, public gists, and, with --dork,
+all of GitHub via code search. Findings are verified with TruffleHog, attributed to the
+author who committed them, and ranked by blast radius.
+
+Requires TruffleHog on your PATH. A token (--tokens) is recommended for the activity log
+and required for --dork. See https://github.com/smakarim/revenant for details.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			fmt.Fprint(os.Stderr, banner)
 			spec, err := buildSpec(org, user, repos, reposFile)
