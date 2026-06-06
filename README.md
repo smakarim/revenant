@@ -132,6 +132,7 @@ Key intelligence:
 | `--dork-max` | Cap on total dork hits scanned (default 200) |
 | `--analyze` | Report capabilities of verified keys (GitHub tokens) |
 | `--verified-only` | Report only secrets confirmed live |
+| `--concurrency` | Max repos/gists/dork-hits scanned in parallel (default 8) |
 | `-o, --output` | Write JSON findings to a file |
 
 ## How it works
@@ -155,8 +156,9 @@ target -> discover -> fetch -> detect -> validate -> correlate -> report
 - Recent window. The activity log and Events API cover roughly the last 90 days and a few
   hundred events per repo. Older force-pushes would need a GH Archive backfill, which is not
   built yet (the parser exists behind an interface for it).
-- Serial execution. Repos, commits, gists, and dork queries are processed one at a time, so
-  large targets are slow. Concurrency is planned.
+- Repos, gists, and dork hits scan concurrently (default 8 workers; tune with `--concurrency`).
+  Brute-force probing within a single repo is still serial, since it is a rate-limited, opt-in
+  fallback.
 - Brute-force is a slow, opt-in fallback. It is rate-limited by GitHub and capped per repo.
   Prefer a token and the activity tier.
 - Live-key intelligence covers GitHub tokens. Other key types are not analyzed yet.
